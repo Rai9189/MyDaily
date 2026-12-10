@@ -32,7 +32,7 @@ function isValidEmail(email: string) {
 }
 
 function isValidName(name: string) {
-  return name.trim().length >= 2 && /^[a-zA-Z\s'-]+$/.test(name.trim());
+  return name.trim().length >= 2;
 }
 
 export function Register() {
@@ -51,6 +51,7 @@ export function Register() {
 
   const [nameTouched, setNameTouched]   = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
+  const [submitted, setSubmitted]       = useState(false);
 
   const strength       = useMemo(() => getStrength(password), [password]);
   const allRulesPassed = PASSWORD_RULES.every(r => r.test(password));
@@ -59,13 +60,13 @@ export function Register() {
   const nameError = nameTouched && !isValidName(name)
     ? name.trim().length === 0
       ? 'Full name is required.'
-      : name.trim().length < 2
-        ? 'Name must be at least 2 characters.'
-        : 'Name can only contain letters, spaces, hyphens, and apostrophes.'
+      : 'Name must be at least 2 characters.'
     : null;
 
-  const emailError = emailTouched && email.length > 0 && !isValidEmail(email)
-    ? 'Please enter a valid email address.'
+  const emailError = emailTouched && !isValidEmail(email)
+    ? email.length === 0
+      ? 'Email is required.'
+      : 'Please enter a valid email address.'
     : null;
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -73,11 +74,20 @@ export function Register() {
     setError(null);
     setNameTouched(true);
     setEmailTouched(true);
+    setSubmitted(true);
 
-    if (!isValidName(name))           return;
-    if (!isValidEmail(email))         return;
-    if (!allRulesPassed)              return;
-    if (password !== confirmPassword) return;
+    // Focus the first invalid field so its message scrolls into view;
+    // on a tablet with the keyboard open it is otherwise off-screen.
+    const firstInvalid =
+      !isValidName(name)            ? 'name' :
+      !isValidEmail(email)          ? 'email' :
+      !allRulesPassed               ? 'password' :
+      password !== confirmPassword  ? 'confirmPassword' :
+      null;
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus();
+      return;
+    }
 
     setLoading(true);
     const { success, error: signUpError } = await signUp(email, password, name);
@@ -248,6 +258,11 @@ export function Register() {
                       ? <><Check size={11} className="shrink-0" /> Passwords match</>
                       : <><X size={11} className="shrink-0" /> Passwords do not match</>
                     }
+                  </p>
+                )}
+                {submitted && confirmPassword.length === 0 && (
+                  <p className="text-xs text-red-500 flex items-center gap-1">
+                    <X size={11} className="shrink-0" /> Please confirm your password.
                   </p>
                 )}
               </div>
