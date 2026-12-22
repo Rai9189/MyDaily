@@ -74,9 +74,16 @@ Deno.serve(async (req) => {
       .select('url')
       .eq('user_id', user.id)
 
+    // SECURITY: users write attachments.url themselves and this client bypasses storage RLS,
+    // so only paths inside the caller's own folder are removed, never another user's files.
     const attachmentPaths = (attachments ?? []).flatMap(({ url }) => {
       const idx = url.indexOf(ATTACHMENT_URL_MARKER)
-      return idx === -1 ? [] : [decodeURIComponent(url.slice(idx + ATTACHMENT_URL_MARKER.length))]
+      if (idx === -1) return []
+      const path = decodeURIComponent(url.slice(idx + ATTACHMENT_URL_MARKER.length))
+      const segments = path.split('/')
+      const inOwnFolder = segments[0] === user.id && segments.length > 1
+        && segments.every(s => s !== '' && s !== '.' && s !== '..')
+      return inOwnFolder ? [path] : []
     })
     if (attachmentPaths.length > 0) {
       await supabaseAdmin.storage.from('attachments').remove(attachmentPaths)

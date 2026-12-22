@@ -14,6 +14,7 @@ import { Layout } from './components/Layout';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { Loader2 } from 'lucide-react';
 import { Toaster } from './components/ui/sonner';
+import { Button } from './components/ui/button';
 
 // Lazy-loaded per route so the initial bundle doesn't pull in every page's dependencies.
 const Login = lazy(() => import('./pages/Login').then(m => ({ default: m.Login })));
@@ -57,9 +58,29 @@ function DataProviders({ children }: { children: React.ReactNode }) {
 }
 
 function LoadingScreen() {
+  const { reconnecting } = useAuth();
+
+  // A reload retries at once instead of waiting for supabase's 60 s retry cooldown
+  useEffect(() => {
+    if (!reconnecting) return;
+    const reload = () => window.location.reload();
+    window.addEventListener('online', reload);
+    return () => window.removeEventListener('online', reload);
+  }, [reconnecting]);
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center bg-background">
       <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      {reconnecting && (
+        <div role="status" className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Reconnecting… You are still signed in. Check your internet connection.
+          </p>
+          <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+            Try again
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

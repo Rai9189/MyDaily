@@ -22,6 +22,16 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 });
 
+// SECURITY: /reset-password must only accept a session opened from a recovery email link.
+// PASSWORD_RECOVERY fires once while the client reads the link from the URL, before the
+// page mounts, so it is recorded here. Kept in memory only: a reload needs a new link.
+let passwordRecoveryActive = false;
+export const isPasswordRecovery = () => passwordRecoveryActive;
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') passwordRecoveryActive = true;
+  if (event === 'SIGNED_OUT') passwordRecoveryActive = false;
+});
+
 // Export types for TypeScript
 export type { User, Session } from '@supabase/supabase-js';
 
@@ -120,7 +130,18 @@ export async function uploadFile(
         upsert: false,
       });
 
-    if (error) return { url: null, path: null, error: error.message };
+    if (error) {
+      // The attachments upload policy refuses new files once the user's total reaches 200 MB
+      // (migration 20261214000004); the app's own paths always pass its folder check.
+      const quotaHit = bucket === 'attachments' && /row-level security/i.test(error.message);
+      return {
+        url: null,
+        path: null,
+        error: quotaHit
+          ? 'Storage full: your attachments have reached the 200 MB limit. Delete some files and try again.'
+          : error.message,
+      };
+    }
 
     const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path);
     return { url: urlData.publicUrl, path: data.path, error: null };

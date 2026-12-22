@@ -1,12 +1,13 @@
 // src/app/pages/ResetPassword.tsx
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
+import { supabase, isPasswordRecovery } from '../../lib/supabase';
+import { PASSWORD_RULES } from '../../lib/passwordRules';
 import { AuthShell, AuthHeader } from '../components/AuthShell';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
-import { Loader2, Eye, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, Eye, EyeOff, CheckCircle2, AlertCircle, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 export function ResetPassword() {
@@ -19,18 +20,18 @@ export function ResetPassword() {
   const [loading, setLoading]                 = useState(false);
   const [done, setDone]                       = useState(false);
   const [error, setError]                     = useState<string | null>(null);
-  const [sessionReady, setSessionReady]       = useState(false);
+  const [sessionReady, setSessionReady]       = useState(isPasswordRecovery);
   const [invalidLink, setInvalidLink]         = useState(false);
 
+  const allRulesPassed = PASSWORD_RULES.every(r => r.test(password));
+
   useEffect(() => {
+    // Only a session opened from a recovery link may set a password here. Any other
+    // session (for example a PIN-locked one) gets the invalid-link screen.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY' && session) {
         setSessionReady(true);
       }
-    });
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) setSessionReady(true);
     });
 
     const timeout = setTimeout(() => {
@@ -56,8 +57,8 @@ export function ResetPassword() {
     e.preventDefault();
     setError(null);
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (!allRulesPassed) {
+      setError('Password does not meet all the requirements below.');
       return;
     }
     if (password !== confirmPassword) {
@@ -144,7 +145,7 @@ export function ResetPassword() {
                       <Input
                         id="password"
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="Min. 6 characters"
+                        placeholder="Min. 8 characters"
                         value={password}
                         onChange={(e) => { setPassword(e.target.value); setError(null); }}
                         required disabled={loading} className="pr-10"
@@ -155,6 +156,24 @@ export function ResetPassword() {
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
+                    <ul className="space-y-1">
+                      {PASSWORD_RULES.map(rule => {
+                        const passed = rule.test(password);
+                        return (
+                          <li key={rule.label} className="flex items-center gap-1.5">
+                            {passed
+                              ? <Check size={12} className="text-green-500 shrink-0" />
+                              : <X size={12} className="text-slate-300 dark:text-slate-600 shrink-0" />
+                            }
+                            <span className={`text-xs ${
+                              passed ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'
+                            }`}>
+                              {rule.label}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </div>
 
                   <div className="space-y-1.5">

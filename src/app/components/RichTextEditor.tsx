@@ -46,6 +46,23 @@ const FontSize = Extension.create({
   },
 });
 
+// ─── Checklist item ───────────────────────────────────────────────────────────
+// Tiptap keeps a visually hidden <span> with the item's text next to the checkbox and
+// rewrites it on every keystroke. Android keyboards appear to read that as a new sentence
+// and turn caps back on mid-word. The checkbox has the same text as its aria-label, so the
+// span can be detached; Tiptap then updates it outside the page.
+const ChecklistItem = TaskItem.extend({
+  addNodeView() {
+    const createView = this.parent?.();
+    if (!createView) return null;
+    return (props) => {
+      const view = createView(props);
+      (view.dom as HTMLElement).querySelector(':scope > label > span')?.remove();
+      return view;
+    };
+  },
+});
+
 // ─── Color Picker ─────────────────────────────────────────────────────────────
 const COLORS = [
   '#000000', '#374151', '#6b7280', '#ef4444', '#f97316',
@@ -391,7 +408,7 @@ export function RichTextEditor({
       FontSize,
       TextAlign.configure({ types: ['paragraph'] }),
       TaskList,
-      TaskItem.configure({ nested: true }),
+      ChecklistItem.configure({ nested: true }),
     ],
     content: value || '',
     editable: !disabled,

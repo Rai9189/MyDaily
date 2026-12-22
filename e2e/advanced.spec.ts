@@ -198,7 +198,8 @@ test.describe('PDF import', () => {
 
   test('reports a damaged PDF instead of crashing', async ({ page }) => {
     await upload(page, 'application/pdf', 'this is not really a pdf');
-    await expect(page.getByText(/Could not read this PDF/)).toBeVisible();
+    // The first import also loads pdf.js and its worker, which can pass the default 5 s
+    await expect(page.getByText(/Could not read this PDF/)).toBeVisible({ timeout: 15_000 });
   });
 });
 

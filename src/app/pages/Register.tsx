@@ -7,16 +7,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Eye, EyeOff, Loader2, Check, X } from 'lucide-react';
-
-interface PasswordRule { label: string; test: (pw: string) => boolean; }
-
-const PASSWORD_RULES: PasswordRule[] = [
-  { label: 'At least 8 characters',              test: pw => pw.length >= 8 },
-  { label: 'Contains uppercase letter (A–Z)',     test: pw => /[A-Z]/.test(pw) },
-  { label: 'Contains lowercase letter (a–z)',     test: pw => /[a-z]/.test(pw) },
-  { label: 'Contains number (0–9)',               test: pw => /[0-9]/.test(pw) },
-  { label: 'Contains special character (!@#$…)',  test: pw => /[^A-Za-z0-9]/.test(pw) },
-];
+import { PASSWORD_RULES } from '../../lib/passwordRules';
 
 function getStrength(password: string) {
   const score = PASSWORD_RULES.filter(r => r.test(password)).length;

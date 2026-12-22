@@ -11,6 +11,7 @@ interface AuthContextType {
   session: Session | null;
   loading: boolean;
   profileLoading: boolean;
+  reconnecting: boolean;
   error: string | null;
   signUp: (email: string, password: string, name: string) => Promise<{ success: boolean; error: string | null }>;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error: string | null }>;
@@ -56,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const initialized = useRef(false);
@@ -95,15 +97,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         // An expired access token is refreshed here. If the network isn't up yet
         // (tab restored after a long idle), supabase keeps the session stored but
-        // returns null + a retryable error — retry instead of treating it as signed out.
+        // returns null + a retryable error. Keep waiting instead of showing the login page:
+        // the user is still signed in. supabase replays a failed refresh for 60 s before it
+        // asks the server again, so recovery can take that long (a reload skips the wait).
         let { data: { session: initialSession }, error: sessionError } = await supabase.auth.getSession();
-        for (let attempt = 1; sessionError && isAuthRetryableFetchError(sessionError) && attempt <= 4; attempt++) {
-          await new Promise(res => setTimeout(res, 1000 * attempt));
+        while (sessionError && isAuthRetryableFetchError(sessionError)) {
+          setReconnecting(true);
+          await new Promise(res => setTimeout(res, 3000));
           if (!isMounted) return;
           ({ data: { session: initialSession }, error: sessionError } = await supabase.auth.getSession());
         }
 
         if (!isMounted) return;
+        setReconnecting(false);
 
         if (!initialSession) {
           // Only wipe storage on a clean "no session"; on an error the stored
@@ -251,7 +257,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Stop notifications for this device before the session (and RLS access) is gone
       await disablePush().catch(() => {});
 
-      await supabase.auth.signOut();
+      // This device only: the default scope also signs out the user's other devices
+      await supabase.auth.signOut({ scope: 'local' });
 
       sessionStorage.removeItem('pinUnlocked');
       sessionStorage.removeItem('pinAttempts');
@@ -408,7 +415,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const hasPin = () => user?.has_pin === true;
 
   const value = {
-    user, session, loading, profileLoading, error,
+    user, session, loading, profileLoading, reconnecting, error,
     signUp, signIn, signOut, resetPassword,
     updateProfile, savePin, verifyPin, verifyPassword, hasPin,
   };
